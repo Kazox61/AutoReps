@@ -5,6 +5,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.hoverable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.Box
@@ -70,8 +71,6 @@ private val LocalTableBorderStyle =
 // Reset to -1 so the first data row becomes index 0
 private val LocalTableRowIndex = compositionLocalOf { -1 }
 
-private val LocalTableStickyHeader = compositionLocalOf { false }
-
 // ─── Table ─────────────────────────────────────────────────
 
 /**
@@ -98,7 +97,6 @@ private val LocalTableStickyHeader = compositionLocalOf { false }
  * @param columnCount Total number of columns for accessibility collection info. Defaults to -1 (unset).
  * @param animation [TableAnimation] controlling row hover and stripe effects. Defaults to [TableAnimation.Hover].
  * @param borderStyle [TableBorderStyle] controlling outer border and row dividers. Defaults to [TableBorderStyle.Outlined].
- * @param stickyHeader Whether the table header should remain fixed during scrolling. Defaults to false.
  * @param content [ColumnScope] content lambda containing [TableHeader] and [TableRow] children.
  */
 @Composable
@@ -108,7 +106,6 @@ public fun Table(
     columnCount: Int = -1,
     animation: TableAnimation = TableAnimation.Hover,
     borderStyle: TableBorderStyle = TableBorderStyle.Outlined,
-    stickyHeader: Boolean = false,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val shape = KazTheme.shapes.md
@@ -132,7 +129,6 @@ public fun Table(
     CompositionLocalProvider(
         LocalTableAnimation provides animation,
         LocalTableBorderStyle provides borderStyle,
-        LocalTableStickyHeader provides stickyHeader,
     ) {
         Column(
             modifier =
@@ -245,7 +241,7 @@ public fun TableRow(
     // Combine stripe + hover (hover overlays stripe)
     val rowBg = if (hoverAlpha > 0f) hoverBg else stripeBg
 
-    val showBorder = borderStyle != TableBorderStyle.Borderless
+    val showBorder = borderStyle == TableBorderStyle.Bordered
 
     val baseModifier =
         modifier
@@ -266,15 +262,16 @@ public fun TableRow(
             ).background(rowBg)
 
     val interactiveModifier =
-        if (onClick != null || hoverEnabled) {
-            baseModifier.clickable(
-                interactionSource = interactionSource,
-                indication = null,
-                role = if (onClick != null) Role.Button else null,
-                onClick = onClick ?: {},
-            )
-        } else {
-            baseModifier
+        when {
+            onClick != null ->
+                baseModifier.clickable(
+                    interactionSource = interactionSource,
+                    indication = null,
+                    role = Role.Button,
+                    onClick = onClick,
+                )
+            hoverEnabled -> baseModifier.hoverable(interactionSource = interactionSource)
+            else -> baseModifier
         }
 
     Row(

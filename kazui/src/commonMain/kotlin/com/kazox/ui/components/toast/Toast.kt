@@ -22,13 +22,15 @@ import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -37,9 +39,11 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
@@ -133,6 +137,9 @@ public const val TOAST_DURATION_INFINITE: Long = Long.MAX_VALUE
 private const val DEFAULT_MAX_VISIBLE_TOASTS = 5
 
 private const val SWIPE_DISMISS_THRESHOLD = 150f
+
+/** Extra wait after the exit animation before the toast is actually removed. */
+private const val EXIT_ANIMATION_PADDING_MS = 50L
 // Scale initial value now comes from KazTheme.motion.toastScaleIn
 
 // ─── Host State ─────────────────────────────────────────────
@@ -213,6 +220,8 @@ public fun ToastHost(
     swipeToDismiss: Boolean = true,
     showProgressBar: Boolean = false,
 ) {
+    require(maxVisibleToasts > 0) { "maxVisibleToasts must be positive, was $maxVisibleToasts" }
+
     val spacing = KazTheme.spacing
 
     val isTop =
@@ -285,28 +294,42 @@ private fun ToastItem(
     // Track whether the timer is paused (e.g. during hover)
     var isPaused by remember { mutableStateOf(false) }
 
-    // Elapsed time tracking for progress bar
-    var elapsed by remember { mutableStateOf(0L) }
+    // Elapsed time tracking for progress bar (only published to composition when the bar is shown)
+    var elapsed by remember { mutableLongStateOf(0L) }
     val isFiniteDuration = data.duration != TOAST_DURATION_INFINITE
 
     // Track visibility for exit animation
     var visible by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) { visible = true }
 
+    // Play the exit animation, then actually remove the toast
+    val scope = rememberCoroutineScope()
+    fun startDismiss() {
+        visible = false
+        scope.launch {
+            delay(motion.durationDefault.toLong() + EXIT_ANIMATION_PADDING_MS)
+            onDismiss()
+        }
+    }
+
+    // Read through rememberUpdatedState so the timer (keyed only by data.id) sees
+    // parameter changes without restarting.
+    val currentShowProgressBar by rememberUpdatedState(showProgressBar)
+
     // Auto-dismiss timer with pause support
     LaunchedEffect(data.id) {
         if (!isFiniteDuration) return@LaunchedEffect
         val tickInterval = 50L
-        while (elapsed < data.duration) {
+        var ticked = 0L
+        while (ticked < data.duration) {
             delay(tickInterval)
             if (!isPaused) {
-                elapsed += tickInterval
+                ticked += tickInterval
+                // Avoid recomposing every 50ms when nothing renders the elapsed value
+                if (currentShowProgressBar) elapsed = ticked
             }
         }
-        // Trigger exit animation, then actually remove
-        visible = false
-        delay(motion.durationDefault.toLong() + 50L)
-        onDismiss()
+        startDismiss()
     }
 
     // Progress fraction (1.0 = full, 0.0 = expired)
@@ -328,8 +351,6 @@ private fun ToastItem(
             swipeOffset.value.absoluteValue /
                 SWIPE_DISMISS_THRESHOLD
         ).coerceIn(0f, 1f) * 0.5f
-    val swipeScope = rememberCoroutineScope()
-
     val enterDirection = if (isTop) -1 else 1
     val (enter, exit) =
         resolveTransitions(
@@ -357,16 +378,9 @@ private fun ToastItem(
                                 if (swipeOffset.value.absoluteValue >
                                     SWIPE_DISMISS_THRESHOLD
                                 ) {
-                                    visible = false
-                                    swipeScope.launch {
-                                        delay(
-                                            motion.durationDefault
-                                                .toLong() + 50L,
-                                        )
-                                        onDismiss()
-                                    }
+                                    startDismiss()
                                 } else {
-                                    swipeScope.launch {
+                                    scope.launch {
                                         swipeOffset.animateTo(
                                             0f,
                                             tween(motion.durationDefault),
@@ -375,11 +389,8 @@ private fun ToastItem(
                                 }
                             },
                             onHorizontalDrag = { _, dragAmount ->
-                                swipeScope.launch {
-                                    swipeOffset.snapTo(
-                                        swipeOffset.value + dragAmount,
-                                    )
-                                }
+                                val target = swipeOffset.value + dragAmount
+                                scope.launch { swipeOffset.snapTo(target) }
                             },
                         )
                     }
@@ -390,13 +401,7 @@ private fun ToastItem(
         Toast(
             message = data.message,
             variant = data.variant,
-            onDismiss = {
-                visible = false
-                swipeScope.launch {
-                    delay(motion.durationDefault.toLong() + 50L)
-                    onDismiss()
-                }
-            },
+            onDismiss = ::startDismiss,
             actionLabel = data.actionLabel,
             onAction = data.onAction,
             showProgressBar = showProgressBar && isFiniteDuration,
@@ -472,9 +477,9 @@ private fun resolveTransitions(
  * button, and close button. Supports pause-on-hover for auto-dismiss timers.
  *
  * @param message The notification text displayed in the toast.
- * @param variant [ToastVariant] controlling the accent color (Default, Success, Destructive, Warning). Defaults to [ToastVariant.Default].
  * @param onDismiss Callback invoked when the dismiss button is clicked or the toast is swiped away.
  * @param modifier [Modifier] applied to the toast card.
+ * @param variant [ToastVariant] controlling the accent color (Default, Success, Destructive, Warning). Defaults to [ToastVariant.Default].
  * @param actionLabel Optional label for an inline action button. Both [actionLabel] and [onAction] must be set to show the button.
  * @param onAction Optional callback invoked when the action button is clicked.
  * @param label Accessibility content description override. Defaults to auto-generated text based on [variant] and [message].
@@ -485,9 +490,9 @@ private fun resolveTransitions(
 @Composable
 public fun Toast(
     message: String,
-    variant: ToastVariant = ToastVariant.Default,
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
+    variant: ToastVariant = ToastVariant.Default,
     actionLabel: String? = null,
     onAction: (() -> Unit)? = null,
     label: String = "",
@@ -542,6 +547,7 @@ public fun Toast(
     ) {
         CompositionLocalProvider(LocalContentColor provides colors.onSurface) {
             Row(
+                modifier = Modifier.height(IntrinsicSize.Min),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 // ─── Left accent border ──────────────────────
@@ -549,7 +555,8 @@ public fun Toast(
                     Box(
                         modifier =
                             Modifier
-                                .size(width = 4.dp, height = 48.dp)
+                                .width(4.dp)
+                                .fillMaxHeight()
                                 .background(resolved.accent),
                     )
                 }

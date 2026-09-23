@@ -2,6 +2,7 @@ package com.kazox.ui.components.select
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
@@ -25,6 +26,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -45,19 +47,17 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.IntOffset
-import androidx.compose.ui.unit.IntRect
-import androidx.compose.ui.unit.IntSize
-import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Popup
-import androidx.compose.ui.window.PopupPositionProvider
+import com.kazox.ui.components.AnchoredPopupPositionProvider
 import com.kazox.ui.components.PopupAnimation
+import com.kazox.ui.components.PopupSide
 import com.kazox.ui.components.icon.Icon
 import com.kazox.ui.components.icon.KazIcons
 import com.kazox.ui.components.text.Text
 import com.kazox.ui.components.text.TextVariant
 import com.kazox.ui.foundation.KazTheme
+import kotlinx.coroutines.delay
 
 // ─── Data ───────────────────────────────────────────────────
 
@@ -124,8 +124,15 @@ public fun Select(
     val motion = KazTheme.motion
 
     var expanded by remember { mutableStateOf(false) }
+    var showPopup by remember { mutableStateOf(false) }
+    LaunchedEffect(expanded) {
+        if (expanded) showPopup = true
+    }
     var triggerWidth by remember { mutableStateOf(0) }
     val density = LocalDensity.current
+    val gap = with(density) { KazTheme.spacing.xs.roundToPx() }
+    val positionProvider =
+        remember(gap) { AnchoredPopupPositionProvider(side = PopupSide.Bottom, gap = gap) }
 
     val selectedOption = options.find { it.value == selectedValue }
     val displayText = selectedOption?.label ?: placeholder
@@ -201,16 +208,16 @@ public fun Select(
         }
 
         // ─── Dropdown popup ──────────────────────────
-        if (expanded) {
+        if (showPopup) {
             val triggerWidthDp =
                 with(density) { triggerWidth.toDp() }
 
             Popup(
                 onDismissRequest = { expanded = false },
-                popupPositionProvider =
-                DropdownPositionProvider,
+                popupPositionProvider = positionProvider,
             ) {
                 SelectDropdownContent(
+                    visible = expanded,
                     animation = animation,
                     triggerWidthDp = triggerWidthDp,
                     maxHeight = maxHeight,
@@ -219,6 +226,13 @@ public fun Select(
                     onValueChange = onValueChange,
                     onDismiss = { expanded = false },
                 )
+
+                if (!expanded) {
+                    LaunchedEffect(Unit) {
+                        if (animation != PopupAnimation.None) delay(motion.durationDefault.toLong() + 50L)
+                        showPopup = false
+                    }
+                }
             }
         }
     }
@@ -228,6 +242,7 @@ public fun Select(
 
 @Composable
 private fun SelectDropdownContent(
+    visible: Boolean,
     animation: PopupAnimation,
     triggerWidthDp: Dp,
     maxHeight: Dp,
@@ -240,6 +255,12 @@ private fun SelectDropdownContent(
     val shapes = KazTheme.shapes
     val spacing = KazTheme.spacing
     val motion = KazTheme.motion
+
+    // Start hidden so the enter transition plays on first composition;
+    // Popup is mounted with `visible` already true.
+    val visibleState =
+        remember { MutableTransitionState(false) }
+    visibleState.targetState = visible
 
     val listContent: @Composable () -> Unit = {
         LazyColumn(
@@ -274,12 +295,12 @@ private fun SelectDropdownContent(
 
     when (animation) {
         PopupAnimation.None -> {
-            listContent()
+            if (visible) listContent()
         }
 
         PopupAnimation.Fade -> {
             AnimatedVisibility(
-                visible = true,
+                visibleState = visibleState,
                 enter =
                     fadeIn(
                         animationSpec =
@@ -301,7 +322,7 @@ private fun SelectDropdownContent(
 
         PopupAnimation.FadeExpand -> {
             AnimatedVisibility(
-                visible = true,
+                visibleState = visibleState,
                 enter =
                     fadeIn(
                         animationSpec =
@@ -407,21 +428,5 @@ private fun SelectItem(
                 },
             maxLines = 1,
         )
-    }
-}
-
-// ─── Internal: Position Provider ────────────────────────────
-
-// Positions popup directly below the trigger with a 4px gap
-private object DropdownPositionProvider : PopupPositionProvider {
-    override fun calculatePosition(
-        anchorBounds: IntRect,
-        windowSize: IntSize,
-        layoutDirection: LayoutDirection,
-        popupContentSize: IntSize,
-    ): IntOffset {
-        val x = anchorBounds.left
-        val y = anchorBounds.bottom + 4
-        return IntOffset(x = x, y = y)
     }
 }

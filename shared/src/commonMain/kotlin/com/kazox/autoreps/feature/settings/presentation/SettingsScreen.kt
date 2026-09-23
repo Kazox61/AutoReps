@@ -223,7 +223,6 @@ private fun DeleteAllDataDialog(
         open = open,
         // Dismissing mid-delete would leave the dialog's own buttons behind a wipe still running.
         onDismiss = { if (!isDeleting) onDismiss() },
-        onConfirm = onConfirm,
         label = stringResource(Res.string.settings_delete_all),
     ) {
         AlertDialogHeader(
