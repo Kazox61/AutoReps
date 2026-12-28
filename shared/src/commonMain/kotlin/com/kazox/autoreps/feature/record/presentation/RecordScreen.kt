@@ -335,7 +335,6 @@ private fun DiscardDialog(
     AlertDialog(
         open = open,
         onDismiss = onDismiss,
-        onConfirm = onConfirm,
         label = stringResource(Res.string.record_discard_label),
     ) {
         AlertDialogHeader(

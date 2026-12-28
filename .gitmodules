@@ -1,0 +1,4 @@
+[submodule "kazui"]
+	path = kazui
+	url = https://github.com/Kazox61/kazui.git
+	branch = main

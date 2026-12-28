@@ -25,7 +25,7 @@ kotlin {
     
     androidLibrary {
        namespace = "com.kazox.autoreps.shared"
-       compileSdk = libs.versions.android.compileSdk.get().toInt()
+       compileSdk { version = release(libs.versions.android.compileSdk.get().toInt()) { minorApiLevel = libs.versions.android.compileSdkMinor.get().toInt() } }
        minSdk = libs.versions.android.minSdk.get().toInt()
     
        compilerOptions {
@@ -49,7 +49,6 @@ kotlin {
         commonMain.dependencies {
             implementation(libs.bundles.koin.common)
             implementation(projects.kazui)
-            implementation(libs.compose.charts)
             implementation(libs.bundles.nav3.common)
             implementation(libs.androidx.room.runtime)
             implementation(libs.androidx.sqlite.bundled)

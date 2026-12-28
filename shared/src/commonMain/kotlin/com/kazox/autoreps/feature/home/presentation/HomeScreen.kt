@@ -77,6 +77,7 @@ import com.kazox.ui.foundation.KazTheme
 import kotlinx.datetime.DatePeriod
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.minus
+import kotlinx.datetime.number
 import kotlinx.datetime.plus
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
@@ -249,7 +250,7 @@ private fun MonthCard(
             verticalArrangement = Arrangement.spacedBy(KazTheme.spacing.sm),
         ) {
             Text(
-                text = "${monthNames()[today.monthNumber - 1]} ${today.year}",
+                text = "${monthNames()[today.month.number - 1]} ${today.year}",
                 variant = TextVariant.H3,
             )
 
@@ -485,6 +486,6 @@ private fun formatDate(startedAt: String): String {
     return stringResource(
         Res.string.format_date_day_month_name,
         parsed.day,
-        monthNames()[parsed.monthNumber - 1],
+        monthNames()[parsed.month.number - 1],
     )
 }
