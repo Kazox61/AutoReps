@@ -8,7 +8,7 @@ steps:
     steps:
       - echo: Floating plus button, then the Start button, centres measured via uiautomator on Pixel 10 Pro
       - tap:
-          x: 0.7391
+          x: 0.8875
           y: 0.9412
       - wait: 1500
       - tap:
@@ -22,7 +22,7 @@ steps:
     steps:
       - echo: Floating plus button, centre measured on iPhone 17 Pro Max
       - tap:
-          x: 0.7315
+          x: 0.8909
           y: 0.9305
       - wait: 1600
       - echo: Starten button, centre measured on iPhone 17 Pro Max

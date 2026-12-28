@@ -40,6 +40,7 @@ import com.kazox.ui.components.text.TextVariant
 import com.kazox.ui.components.topappbar.TopAppBar
 import com.kazox.ui.foundation.KazTheme
 import kotlinx.datetime.LocalDateTime
+import kotlinx.datetime.number
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
 
@@ -239,7 +240,7 @@ private fun formatStartedAt(startedAt: String): String {
     return stringResource(
         Res.string.format_date_time,
         dt.day.toString().padStart(2, '0'),
-        dt.monthNumber.toString().padStart(2, '0'),
+        dt.month.number.toString().padStart(2, '0'),
         dt.year.toString(),
         dt.hour.toString().padStart(2, '0'),
         dt.minute.toString().padStart(2, '0'),

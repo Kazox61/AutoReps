@@ -29,7 +29,7 @@ steps:
           timeout: 20000
       - echo: Floating plus button, centre measured via uiautomator on Pixel 10 Pro (locale-independent position)
       - tap:
-          x: 0.7391
+          x: 0.8875
           y: 0.9412
       - wait: 1500
       - await:
@@ -40,7 +40,7 @@ steps:
       - wait: 6000
       - echo: Floating plus button, centre measured on iPhone 17 Pro Max
       - tap:
-          x: 0.7315
+          x: 0.8909
           y: 0.9305
       - wait: 1500
       - await:
