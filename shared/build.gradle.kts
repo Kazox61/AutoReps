@@ -49,7 +49,6 @@ kotlin {
         commonMain.dependencies {
             implementation(libs.bundles.koin.common)
             implementation(projects.kazui)
-            implementation(libs.compose.charts)
             implementation(libs.bundles.nav3.common)
             implementation(libs.androidx.room.runtime)
             implementation(libs.androidx.sqlite.bundled)

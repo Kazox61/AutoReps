@@ -8,7 +8,6 @@ androidx-testExt = "1.3.0"
 junit = "4.13.2"
 
 # 3rd party
-compose-charts = "1.0.0"
 mediapipe-tasks-vision = "1.2.3" # 1.3.0 and later need Android 9 (minSdk 28)
 camerax = "1.7.0"
 koin = "4.2.2"
@@ -42,9 +41,6 @@ android-targetSdk = "36"
 kyant-backdrop = { module = "io.github.kyant0:backdrop", version.ref = "kyant-backdrop" }
 kyant-shapes = { module = "io.github.kyant0:shapes", version.ref = "kyant-shapes" }
 jetbrains-navigationEventCompose = { module = "org.jetbrains.androidx.navigationevent:navigationevent-compose", version.ref = "jetbrains-navigationevent" }
-
-# Charts
-compose-charts = { module = "io.github.ehsannarmani:compose-charts", version.ref = "compose-charts" }
 
 # Koin
 koin-core = { module = "io.insert-koin:koin-core", version.ref = "koin" }

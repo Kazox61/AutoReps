@@ -1,7 +1,5 @@
 package com.kazox.autoreps.feature.workout.presentation
 
-import androidx.compose.animation.core.EaseInOutCubic
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -16,7 +14,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.kazox.autoreps.core.domain.model.Rep
@@ -65,6 +62,28 @@ import com.kazox.ui.components.button.ButtonVariant
 import com.kazox.ui.components.card.Card
 import com.kazox.ui.components.card.CardContent
 import com.kazox.ui.components.card.CardHeader
+import com.kazox.ui.components.chart.BarEndRadius
+import com.kazox.ui.components.chart.Chart
+import com.kazox.ui.components.chart.ChartAxis
+import com.kazox.ui.components.chart.ChartAxisLabel
+import com.kazox.ui.components.chart.ChartAxisTicks
+import com.kazox.ui.components.chart.ChartColorOptions
+import com.kazox.ui.components.chart.ChartFocusMode
+import com.kazox.ui.components.chart.ChartPositionScale
+import com.kazox.ui.components.chart.ChartTooltipContent
+import com.kazox.ui.components.chart.ChartTooltipOptions
+import com.kazox.ui.components.chart.ChartTooltipRow
+import com.kazox.ui.components.chart.barY
+import com.kazox.ui.components.chart.colorLegend
+import com.kazox.ui.components.chart.curveMonotoneX
+import com.kazox.ui.components.chart.defineChart
+import com.kazox.ui.components.chart.lineY
+import com.kazox.ui.components.chart.motion
+import com.kazox.ui.components.chart.ruleY
+import com.kazox.ui.components.chart.scaleBand
+import com.kazox.ui.components.chart.scaleLinear
+import com.kazox.ui.components.chart.scalePoint
+import com.kazox.ui.components.chart.tooltip
 import com.kazox.ui.components.icon.Icon
 import com.kazox.ui.components.icon.KazIcons
 import com.kazox.ui.components.input.Input
@@ -74,17 +93,6 @@ import com.kazox.ui.components.text.Text
 import com.kazox.ui.components.text.TextVariant
 import com.kazox.ui.components.topappbar.TopAppBar
 import com.kazox.ui.foundation.KazTheme
-import ir.ehsannarmani.compose_charts.ColumnChart
-import ir.ehsannarmani.compose_charts.LineChart
-import ir.ehsannarmani.compose_charts.models.BarProperties
-import ir.ehsannarmani.compose_charts.models.Bars
-import ir.ehsannarmani.compose_charts.models.DrawStyle
-import ir.ehsannarmani.compose_charts.models.GridProperties
-import ir.ehsannarmani.compose_charts.models.HorizontalIndicatorProperties
-import ir.ehsannarmani.compose_charts.models.IndicatorCount
-import ir.ehsannarmani.compose_charts.models.LabelHelperProperties
-import ir.ehsannarmani.compose_charts.models.LabelProperties
-import ir.ehsannarmani.compose_charts.models.Line
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
 import org.koin.core.parameter.parametersOf
@@ -254,9 +262,6 @@ private fun TrendCard(
     perSet: List<Int>,
 ) {
     val colors = KazTheme.colors
-    val primaryBrush = SolidColor(colors.primary)
-    val averageBrush = SolidColor(colors.onMuted)
-    val chartText = KazTheme.typography.small.copy(color = colors.onMuted)
     val average = workout.reps.toDouble() / perSet.size
 
     Card {
@@ -265,46 +270,48 @@ private fun TrendCard(
             Text(text = stringResource(Res.string.workout_trend_subtitle), variant = TextVariant.Muted)
         }
         CardContent {
-            // Keyed on perSet (structurally comparable, unlike SolidColor): rebuilt when the
-            // reps actually change, reused verbatim on every other recomposition — that is
-            // what keeps typing in the name field from replaying the entry animation.
             val repsLabel = stringResource(Res.string.unit_reps_short)
             val avgLabel = stringResource(Res.string.unit_avg)
-            val data =
-                remember(perSet, repsLabel, avgLabel) {
-                    listOf(
-                        Line(
-                            label = repsLabel,
-                            values = perSet.map { it.toDouble() },
-                            color = primaryBrush,
-                            strokeAnimationSpec = tween(900, easing = EaseInOutCubic),
-                            drawStyle = DrawStyle.Stroke(2.dp),
-                        ),
-                        Line(
-                            label = avgLabel,
-                            values = List(perSet.size) { average },
-                            color = averageBrush,
-                            strokeAnimationSpec = tween(900),
-                            drawStyle = DrawStyle.Stroke(1.dp),
-                        ),
+            val setsLabel = stringResource(Res.string.workout_stat_sets)
+            // Remembered: the definition's identity is the chart's update boundary, so typing in
+            // the name field must not make a new one.
+            val chart =
+                remember(perSet, average, colors, repsLabel, avgLabel, setsLabel) {
+                    defineChart(
+                        marks =
+                            listOf(
+                                ruleY(
+                                    listOf(average),
+                                    color = { avgLabel },
+                                    strokeOpacity = 1.0,
+                                    strokeDasharray = listOf(4.0, 4.0),
+                                ),
+                                lineY(
+                                    perSet.withIndex().toList(),
+                                    x = { (it.index + 1).toString() },
+                                    y = { it.value },
+                                    color = { repsLabel },
+                                    points = true,
+                                    curve = curveMonotoneX,
+                                ),
+                            ),
+                        x = ChartPositionScale(scalePoint, axis = setAxis(setsLabel)),
+                        y = wholeNumberScale(perSet.max()) { it.toString() },
+                        color =
+                            ChartColorOptions(
+                                domain = listOf(repsLabel, avgLabel),
+                                range = listOf(colors.primary, colors.onMuted),
+                                legend = colorLegend(),
+                            ),
+                        focus = ChartFocusMode.NearestX,
+                        tooltip = valueTooltip(repsLabel) { it.toString() },
                     )
                 }
-            LineChart(
-                modifier =
-                    Modifier
-                        .fillMaxWidth()
-                        .height(200.dp),
-                data = data,
-                indicatorProperties =
-                    HorizontalIndicatorProperties(
-                        enabled = true,
-                        textStyle = chartText,
-                        count = IndicatorCount.StepBased(3.0),
-                        contentBuilder = { it.toInt().toString() },
-                    ),
-                labelProperties = LabelProperties(enabled = true, textStyle = chartText),
-                labelHelperProperties = LabelHelperProperties(enabled = true),
-                gridProperties = GridProperties(enabled = true),
+            Chart(
+                definition = chart,
+                contentDescription = stringResource(Res.string.workout_trend_subtitle),
+                height = 220.dp,
+                motion = chartMotion,
             )
         }
     }
@@ -322,9 +329,6 @@ private fun RestCard(
     reps: List<Rep>,
 ) {
     val colors = KazTheme.colors
-    val primaryBrush = SolidColor(colors.primary)
-    val chartText = KazTheme.typography.small.copy(color = colors.onMuted)
-
     val rests = remember(reps) { restAfterEachSet(reps) }
     val work = remember(reps) { workSeconds(reps) }
     val rest = remember(reps) { restSeconds(reps) }
@@ -350,40 +354,35 @@ private fun RestCard(
                 )
             }
 
-            // See TrendCard for why this is remembered and keyed on the source list.
-            val data =
-                remember(rests) {
-                    rests.mapIndexed { index, seconds ->
-                        Bars(
-                            // Labelled by the set the rest follows: the gap after set 1, 2, …
-                            label = (index + 1).toString(),
-                            values =
-                                listOf(
-                                    Bars.Data(
-                                        value = seconds.toDouble(),
-                                        color = primaryBrush,
-                                    ),
+            val restLabel = stringResource(Res.string.workout_rest_rest)
+            val setsLabel = stringResource(Res.string.workout_stat_sets)
+            // See TrendCard for why this is remembered.
+            val chart =
+                remember(rests, colors, restLabel, setsLabel) {
+                    defineChart(
+                        marks =
+                            listOf(
+                                barY(
+                                    rests.withIndex().toList(),
+                                    // Labelled by the set the rest follows: the gap after set 1, 2, …
+                                    x = { (it.index + 1).toString() },
+                                    y = { it.value },
+                                    fill = colors.primary,
+                                    maxThickness = 28.0,
+                                    endRadius = BarEndRadius(4.0),
                                 ),
-                        )
-                    }
+                            ),
+                        x = ChartPositionScale({ scaleBand().padding(0.3) }, axis = setAxis(setsLabel)),
+                        y = wholeNumberScale(rests.max(), step = 30) { "${it}s" },
+                        focus = ChartFocusMode.NearestX,
+                        tooltip = valueTooltip(restLabel) { "${it}s" },
+                    )
                 }
-            ColumnChart(
-                modifier =
-                    Modifier
-                        .fillMaxWidth()
-                        .height(170.dp),
-                data = data,
-                barProperties = BarProperties(spacing = 2.dp, thickness = 14.dp),
-                indicatorProperties =
-                    HorizontalIndicatorProperties(
-                        enabled = true,
-                        textStyle = chartText,
-                        count = IndicatorCount.StepBased(30.0),
-                        contentBuilder = { "${it.toInt()}s" },
-                    ),
-                labelProperties = LabelProperties(enabled = true, textStyle = chartText),
-                labelHelperProperties = LabelHelperProperties(enabled = false),
-                gridProperties = GridProperties(enabled = true),
+            Chart(
+                definition = chart,
+                contentDescription = stringResource(Res.string.workout_rest_subtitle),
+                height = 190.dp,
+                motion = chartMotion,
             )
         }
     }
@@ -473,9 +472,6 @@ private fun CadenceCard(
     reps: List<Rep>,
 ) {
     val colors = KazTheme.colors
-    val primaryBrush = SolidColor(colors.primary)
-    val chartText = KazTheme.typography.small.copy(color = colors.onMuted)
-
     val cadence = remember(reps) { repCadence(reps) }
     val average = remember(reps) { averageCadence(reps) }
 
@@ -502,41 +498,95 @@ private fun CadenceCard(
                 )
             }
 
-            // See TrendCard for why this is remembered and keyed on the source list.
             val cadenceLabel = stringResource(Res.string.unit_sec_per_rep)
-            val data =
-                remember(cadence, cadenceLabel) {
-                    listOf(
-                        Line(
-                            label = cadenceLabel,
-                            values = cadence.map { it.toDouble() },
-                            color = primaryBrush,
-                            strokeAnimationSpec = tween(900, easing = EaseInOutCubic),
-                            drawStyle = DrawStyle.Stroke(2.dp),
-                        ),
+            // See TrendCard for why this is remembered.
+            val chart =
+                remember(cadence, colors, cadenceLabel) {
+                    defineChart(
+                        marks =
+                            listOf(
+                                lineY(
+                                    cadence.withIndex().toList(),
+                                    x = { it.index },
+                                    y = { it.value },
+                                    stroke = colors.primary,
+                                    strokeWidth = 2.0,
+                                    curve = curveMonotoneX,
+                                ),
+                            ),
+                        // One label per rep would be unreadable at ~150 reps, so the axis is bare.
+                        x = ChartPositionScale(scaleLinear, axis = ChartAxis(ticks = null)),
+                        y = wholeNumberScale(cadence.max()) { "${it}s" },
+                        focus = ChartFocusMode.NearestX,
+                        tooltip = valueTooltip(cadenceLabel) { it.toString() },
                     )
                 }
-            LineChart(
-                modifier =
-                    Modifier
-                        .fillMaxWidth()
-                        .height(170.dp),
-                data = data,
-                indicatorProperties =
-                    HorizontalIndicatorProperties(
-                        enabled = true,
-                        textStyle = chartText,
-                        count = IndicatorCount.StepBased(1.0),
-                        contentBuilder = { "${it.toInt()}s" },
-                    ),
-                // One label per rep would be unreadable at ~150 reps, so the axis is bare.
-                labelProperties = LabelProperties(enabled = false, textStyle = chartText),
-                labelHelperProperties = LabelHelperProperties(enabled = false),
-                gridProperties = GridProperties(enabled = true),
+            Chart(
+                definition = chart,
+                contentDescription = stringResource(Res.string.workout_cadence_subtitle),
+                height = 170.dp,
+                motion = chartMotion,
             )
         }
     }
 }
+
+// ─── Chart parts ──────────────────────────────────────────────
+
+/** The charts draw themselves in when the screen opens. One instance: a new one would restart it. */
+private val chartMotion = motion()
+
+/** Set numbers along the bottom. */
+private fun setAxis(label: String) =
+    ChartAxis(label = ChartAxisLabel(label, fontWeight = 400), ticks = ChartAxisTicks(size = 0.0))
+
+/**
+ * A value axis from zero with a grid line every [step]. The step doubles until at most five lines
+ * remain, so a long rest doesn't pile up labels.
+ */
+private fun wholeNumberScale(
+    max: Int,
+    step: Int = 1,
+    format: (Int) -> String,
+): ChartPositionScale {
+    val ticks = wholeNumberTicks(max, step)
+    return ChartPositionScale(
+        scale = scaleLinear().domain(0.0, ticks.last().toDouble()),
+        grid = true,
+        axis =
+            ChartAxis(
+                line = false,
+                ticks =
+                    ChartAxisTicks(
+                        values = ticks,
+                        size = 0.0,
+                        format = { format((it as Number).toInt()) },
+                    ),
+            ),
+    )
+}
+
+/** `0, step, 2·step …` up to the first tick at or above [max]; always at least one step. */
+internal fun wholeNumberTicks(max: Int, step: Int = 1): List<Int> {
+    var size = step
+    while (max > size * 5) size *= 2
+    val count = ((max + size - 1) / size).coerceAtLeast(1)
+    return (0..count).map { it * size }
+}
+
+/** One row with the focused value; the axis already says which set or rep it is. */
+private fun valueTooltip(
+    label: String,
+    format: (Int) -> String,
+): ChartTooltipOptions =
+    tooltip(
+        content = { points, _ ->
+            points.firstOrNull()?.let { point ->
+                val value = (point.yValue as Number).toInt()
+                ChartTooltipContent(rows = listOf(ChartTooltipRow(label, format(value), point.color)))
+            }
+        },
+    )
 
 // ─── States ───────────────────────────────────────────────────
 
